@@ -6,22 +6,22 @@
 
 layout(push_constant) uniform Push
 {
-   vec4 OutputSize;
-   vec4 OriginalSize;
-   vec4 SourceSize;
-   float ntsc_phase;
-   float ntsc_ring;
-   float ntsc_cscale;
-   float ntsc_cscale1;
-   float ntsc_taps;
-   float auto_res;
-   float ntsc_charp;
-   float ntsc_charp3;
-   float speedup;
-   float nscale;
-   float ntsc_dith;
-   float ntsc_samp;
-   float ntsc_gamma;
+	vec4 OutputSize;
+	vec4 OriginalSize;
+	vec4 SourceSize;
+	float ntsc_phase;
+	float ntsc_ring;
+	float ntsc_cscale;
+	float ntsc_cscale1;
+	float ntsc_taps;
+	float auto_res;
+	float ntsc_charp;
+	float ntsc_charp3;
+	float speedup;
+	float nscale;
+	float ntsc_dith;
+	float ntsc_samp;
+	float ntsc_gamma;
 } params;
 
 layout(std140, set = 0, binding = 0) uniform UBO
@@ -56,11 +56,11 @@ layout(location = 1) out float phase;
 
 void main()
 {
-   gl_Position = global.MVP * Position;
-   vTexCoord = TexCoord + vec2(0.5 / speedup * params.OriginalSize.z/4.0, 0.0);    // Compensate for decimate-by-2.
-   float OriginalSize = (params.OriginalSize.x < 450.0) ? params.OriginalSize.x : params.OriginalSize.x / max(round(params.OriginalSize.x / 300.0), 1.0);
-   phase = (params.ntsc_phase < 1.5) ? ((OriginalSize > 300.0 || (params.OriginalSize.x > 400.0 && params.OriginalSize.y > 250.0)) ? 2.0 : 3.0) : ((params.ntsc_phase > 2.5) ? 3.0 : 2.0);
-   if (params.ntsc_phase == 4.0) phase = 3.0; else if (params.ntsc_phase == 5.0) phase = 2.0;
+	gl_Position = global.MVP * Position;
+	vTexCoord = TexCoord + vec2(0.5 / speedup * params.OriginalSize.z/4.0, 0.0);    // Compensate for decimate-by-2.
+	float OriginalSize = (params.OriginalSize.x < 450.0) ? params.OriginalSize.x : params.OriginalSize.x / max(round(params.OriginalSize.x / 300.0), 1.0);
+	phase = (params.ntsc_phase < 1.5) ? ((OriginalSize > 300.0 || (params.OriginalSize.x > 400.0 && params.OriginalSize.y > 250.0)) ? 2.0 : 3.0) : ((params.ntsc_phase > 2.5) ? 3.0 : 2.0);
+	if (params.ntsc_phase == 4.0) phase = 3.0; else if (params.ntsc_phase == 5.0) phase = 2.0;
 }
 
 #pragma stage fragment
@@ -74,7 +74,7 @@ layout(set = 0, binding = 3) uniform sampler2D PrePass0;
 
 vec3 fetch_offset(vec3 dx)
 {
-   return vec3(texture(Source, vTexCoord + dx.xz).x + texture(Source, vTexCoord - dx.xz).x, texture(Source, vTexCoord + dx.yz).yz + texture(Source, vTexCoord - dx.yz).yz);
+	return vec3(texture(Source, vTexCoord + dx.xz).x + texture(Source, vTexCoord - dx.xz).x, texture(Source, vTexCoord + dx.yz).yz + texture(Source, vTexCoord - dx.yz).yz);
 }
 
 float get_luma(vec3 c)
@@ -84,12 +84,12 @@ float get_luma(vec3 c)
 
 float smothstep (float e0, float e1, float x)
 {
-   return clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+	return clamp((x - e0) / (e1 - e0), 0.0, 1.0);
 }
 
 vec3 smstep (vec3 e0, vec3 e1, vec3 x)
 {
-   return clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+	return clamp((x - e0) / (e1 - e0), 0.0, 1.0);
 }
 
 const int TAPS_2_phase = 32;
@@ -243,156 +243,151 @@ float luma_filter_3_phase[33] = float[33](
    0.175261268,
    0.220176552);
  
-   float res = nscale;
-   vec2 TexD = (floor(vTexCoord * params.OriginalSize.xy) + 0.5)*params.OriginalSize.zw;
-   float dd = 1.0;
+	float res = nscale;
+	vec2 TexD = (floor(vTexCoord * params.OriginalSize.xy) + 0.5)*params.OriginalSize.zw;
+	float dd = 1.0;
    
-   if ((ntsc_dith > 0.5) && (nscale > 1.025) && params.OriginalSize.y < 300.0 && (phase == 2.0 || params.ntsc_phase > 3.5))
-   {
-      vec2 xx = vec2(params.OriginalSize.z, 0.0);
-      vec2 yy = vec2(0.0, params.OriginalSize.w);
-      vec3 cx = vec3(get_luma(texture(PrePass0, TexD - 3.0*xx - yy).rgb), get_luma(texture(PrePass0, TexD - 3.0*xx).rgb), get_luma(texture(PrePass0, TexD - 3.0*xx + yy).rgb));      
-	  vec3 ca = vec3(get_luma(texture(PrePass0, TexD - xx - xx - yy).rgb), get_luma(texture(PrePass0, TexD - xx - xx).rgb), get_luma(texture(PrePass0, TexD - xx - xx + yy).rgb));
-      vec3 c0 = vec3(get_luma(texture(PrePass0, TexD - xx - yy).rgb), get_luma(texture(PrePass0, TexD - xx).rgb), get_luma(texture(PrePass0, TexD - xx + yy).rgb));
-      vec3 c1 = vec3(get_luma(texture(PrePass0, TexD - yy).rgb), get_luma(texture(PrePass0, TexD).rgb), get_luma(texture(PrePass0, TexD +yy).rgb));
-      vec3 c2 = vec3(get_luma(texture(PrePass0, TexD + xx - yy).rgb), get_luma(texture(PrePass0, TexD + xx).rgb), get_luma(texture(PrePass0, TexD + xx + yy).rgb));
-      vec3 cb = vec3(get_luma(texture(PrePass0, TexD + xx + xx - yy).rgb), get_luma(texture(PrePass0, TexD + xx + xx).rgb), get_luma(texture(PrePass0, TexD + xx + xx + yy).rgb));
-      vec3 cy = vec3(get_luma(texture(PrePass0, TexD + 3.0*xx - yy).rgb), get_luma(texture(PrePass0, TexD + 3.0*xx).rgb), get_luma(texture(PrePass0, TexD + 3.0*xx + yy).rgb));
-      vec3 line0  = step(min(abs(c1-c0),abs(c2-c1)), 0.25*abs(c0-c2));
-           line0  =	max(step(abs(c1-c0)+abs(c2-c1),  0.25*abs(c0-c2)),line0);
-           line0  = max(step(abs(cx-ca)+abs(c2-cb),  0.025.xxx), line0); line0  = max(step(abs(cy-cb)+abs(c0-ca), 0.025.xxx), line0);
-	  vec3 line1  = max(step(min(abs(ca-c0),abs(c2-cb)), 0.025.xxx), line0);
-      vec3 line2  = max(step(min(abs(ca-c2),abs(c0-cb)), 0.025.xxx), line1);
-      vec3 line3  = max(step(max(abs(ca-c0),abs(c2-cb)), 0.15.xxx), line2);	  
-	  vec3 line4  = max(smstep(0.075.xxx, 0.35*max(c1,1.0-c1), max(min(abs(c1-cb),abs(c0-c2)),min(abs(c1-ca),abs(c0-c2)))), line3);
+	if ((ntsc_dith > 0.5) && (nscale > 1.025) && params.OriginalSize.y < 300.0 && (phase == 2.0 || params.ntsc_phase > 3.5))
+	{
+		vec2 xx = vec2(params.OriginalSize.z, 0.0);
+		vec2 yy = vec2(0.0, params.OriginalSize.w);
+		vec3 ca = vec3(get_luma(texture(PrePass0, TexD - xx - xx - yy).rgb), get_luma(texture(PrePass0, TexD - xx - xx).rgb), get_luma(texture(PrePass0, TexD - xx - xx + yy).rgb));
+		vec3 c0 = vec3(get_luma(texture(PrePass0, TexD - xx - yy).rgb), get_luma(texture(PrePass0, TexD - xx).rgb), get_luma(texture(PrePass0, TexD - xx + yy).rgb));
+		vec3 c1 = vec3(get_luma(texture(PrePass0, TexD - yy).rgb), get_luma(texture(PrePass0, TexD).rgb), get_luma(texture(PrePass0, TexD +yy).rgb));
+		vec3 c2 = vec3(get_luma(texture(PrePass0, TexD + xx - yy).rgb), get_luma(texture(PrePass0, TexD + xx).rgb), get_luma(texture(PrePass0, TexD + xx + yy).rgb));
+		vec3 cb = vec3(get_luma(texture(PrePass0, TexD + xx + xx - yy).rgb), get_luma(texture(PrePass0, TexD + xx + xx).rgb), get_luma(texture(PrePass0, TexD + xx + xx + yy).rgb));
+		vec3 line0  = step(min(abs(c1-c0),abs(c2-c1)), 0.25*abs(c0-c2));
+			 line0  = max(step(abs(c1-c0)+abs(c2-c1),  0.25*abs(c0-c2)),line0);
+		vec3 line1  = max(step(min(abs(ca-c0),abs(c2-cb)), 0.025.xxx), line0);
+		vec3 line2  = max(step(min(abs(ca-c2),abs(c0-cb)), 0.025.xxx), line1);
+		vec3 line3  = max(step(max(abs(ca-c0),abs(c2-cb)), 0.15.xxx), line2);	  
+		vec3 line4  = max(smstep(0.075.xxx, 0.35*max(c1,1.0-c1), max(min(abs(c1-cb),abs(c0-c2)),min(abs(c1-ca),abs(c0-c2)))), line3);
 
-      vec3 line5  = step(min(max(abs(c0-c2),abs(c1-ca)),max(abs(c0-c2),abs(c1-cb))), 0.025.xxx);
-      float dth   = smothstep(0.24, 0.25, max(abs(c1.y-c0.y),abs(c1.y-c2.y)));
-      vec3 linebar = mix(line3, line0, line5);
-      vec3 linecb = mix(mix(line3, line4, dth), line0, line5);
-	  float line6 = dth*min(step(min(abs(c1.y-c1.x),abs(c1.y-c1.z)),0.5*max(abs(c1.y-c0.y),abs(c1.y-c2.y))), max(step(max(abs(c0.y-c0.x),abs(c0.y-c0.z)),0.5*max(abs(c0.y-ca.y),abs(c0.y-c1.y))) , step(max(abs(c2.y-c2.x),abs(c2.y-c2.z)),0.5*max(abs(c2.y-c1.y),abs(c2.y-cb.y)))));
-	  linecb.y = (min(max(abs(c1.y-c1.x),abs(c0.y-c0.x)), max(abs(c1.y-c1.x),abs(c2.y-c2.x))) < 0.025) ? max(linecb.y, dth) : linecb.y;
-      linecb.y = (min(max(abs(c1.y-c1.z),abs(c0.y-c0.z)), max(abs(c1.y-c1.z),abs(c2.y-c2.z))) < 0.025) ? max(linecb.y, dth) : linecb.y;	  
-      linebar.y = min(linebar.y, max(linebar.x,linebar.z));
-      linecb.y  = max(linecb.y, line6);
+		vec3 line5  = step(min(max(abs(c0-c2),abs(c1-ca)),max(abs(c0-c2),abs(c1-cb))), 0.025.xxx);
+		float dth   = smothstep(0.24, 0.25, max(abs(c1.y-c0.y),abs(c1.y-c2.y)));
+		vec3 linebar = mix(line3, line0, line5);
+		vec3 linecb = mix(mix(line3, line4, dth), line0, line5);
+		float line6 = dth*min(step(min(abs(c1.y-c1.x),abs(c1.y-c1.z)),0.5*max(abs(c1.y-c0.y),abs(c1.y-c2.y))), max(step(max(abs(c0.y-c0.x),abs(c0.y-c0.z)),0.5*max(abs(c0.y-ca.y),abs(c0.y-c1.y))) , step(max(abs(c2.y-c2.x),abs(c2.y-c2.z)),0.5*max(abs(c2.y-c1.y),abs(c2.y-cb.y)))));
+		linecb.y = (min(max(abs(c1.y-c1.x),abs(c0.y-c0.x)), max(abs(c1.y-c1.x),abs(c2.y-c2.x))) < 0.025) ? max(linecb.y, dth) : linecb.y;
+		linecb.y = (min(max(abs(c1.y-c1.z),abs(c0.y-c0.z)), max(abs(c1.y-c1.z),abs(c2.y-c2.z))) < 0.025) ? max(linecb.y, dth) : linecb.y;	  
+		linebar.y = min(linebar.y, max(linebar.x,linebar.z));
+		linecb.y  = max(linecb.y, line6);
 	  
-      float linres = (ntsc_dith < 3.5) ? linebar.y : linecb.y;
+		float linres = (ntsc_dith < 3.5) ? linebar.y : linecb.y;
     
-   if (ntsc_dith == 2.0 || ntsc_dith == 3.0)
-   {   
-	  float mn = 1.0; float mx = 0.0; float cbi = 0.0; float bri = 0.0; float b1 = 0.0; float b2 = 0.0; float sbi = 0.0;
+	if (ntsc_dith == 2.0 || ntsc_dith == 3.0)
+	{   
+		float mn = 1.0; float mx = 0.0; float cbi = 0.0; float bri = 0.0; float b1 = 0.0; float b2 = 0.0; float sbi = 0.0;
 
-      float tmp = 0.0; float cmp = 0.0;
-      for (float i = -1.0; i <= 1.0; i++) 
-	     for (float j = -1.0; j <= 1.0; j++)
-	     {
-		 	  if (fract(texture(Source, TexD + i*xx + j*yy).a) < 0.25) { tmp = get_luma(texture(PrePass0, TexD  + i*xx + j*yy).rgb); mn = min(mn, tmp); mx = max(mx,tmp); }
-		 }
+		float tmp = 0.0; float cmp = 0.0;
+		for (float i = -1.0; i <= 1.0; i++) 
+			for (float j = -1.0; j <= 1.0; j++)
+			{
+				if (fract(texture(Source, TexD + i*xx + j*yy).a) < 0.25) { tmp = get_luma(texture(PrePass0, TexD  + i*xx + j*yy).rgb); mn = min(mn, tmp); mx = max(mx,tmp); }
+			}
       
-	  float ii[4] = float[4] (3.0,2.0,2.0,1.0);
+		float ii[4] = float[4] (2.0,2.0,1.0,1.0);
 	  
-      for (float j = -3.0; j <= 3.0; j++)
-         for (float i = -ii[int(abs(j))]; i <= ii[int(abs(j))]; i++)
-	     {
-		 	  tmp = get_luma(texture(PrePass0, TexD + i*xx + j*yy).rgb);
-			  cmp = texture(Source, TexD  + i*xx + j*yy).a; float fmp = fract(cmp);
-			  bool lsame = (abs(tmp-mn) < 0.025 ||  abs(tmp-mx) < 0.025);
-			  if (fmp > 0.65 && lsame ) cbi++;
-			  if (cmp < 0.25 && !lsame) bri++;
-              if (cmp > 1.50 && lsame ) sbi++;
-		 }
+		for (float j = -3.0; j <= 3.0; j++)
+			for (float i = -ii[int(abs(j))]; i <= ii[int(abs(j))]; i++)
+			{
+				tmp = get_luma(texture(PrePass0, TexD + i*xx + j*yy).rgb);
+				cmp = texture(Source, TexD  + i*xx + j*yy).a; float fmp = fract(cmp);
+				bool lsame = (abs(tmp-mn) < 0.025 ||  abs(tmp-mx) < 0.025);
+				if (fmp > 0.65 && lsame ) cbi++;
+				if (cmp < 0.25 && !lsame) bri++;
+				if (cmp > 1.50 && lsame ) sbi++;
+			}
 	  
-      for (float i = 0.0; i < 14.0; i++) {
-	     float sum1 = fract(2.0*texture(Source, TexD - i*yy).a) + fract(2.0*texture(Source, TexD - i*yy -xx).a) + fract(2.0*texture(Source, TexD - i*yy+xx).a); sum1 = max(1.5-sum1,0.0); if (sum1 > 0.75) b1++; else break; }
-      for (float i = 1.0; i < 14.0; i++) {
-	     float sum2 = fract(2.0*texture(Source, TexD + i*yy).a) + fract(2.0*texture(Source, TexD + i*yy -xx).a) + fract(2.0*texture(Source, TexD + i*yy+xx).a); sum2 = max(1.5-sum2,0.0); if (sum2 > 0.75) b2++; else break; }
-	  
-	  if (((cbi > bri) && (b1+b2) < 14.0) || (b1+b2) < 3.0) linres = linecb.y;
-	  
-	  if ((ntsc_dith == 2.0) && linres == linecb.y) if(sbi > 0.5*cbi || sbi < bri) linres = linebar.y;
-   }
-	  float nd = max(res-1.0, 0.0);
-      dd = 1.0 + (1.0-linres) * nd;
-	  res /= dd;
-   }
+		for (float i = 0.0; i < 15.0; i = i + 2.0) {
+			float sum1 = fract(2.0*texture(Source, TexD - i*yy).a) + fract(2.0*texture(Source, TexD - i*yy -xx).a) + fract(2.0*texture(Source, TexD - i*yy+xx).a); if (sum1 < 0.75) b1 = b1 + 2.0; else break; }
+		for (float i = 1.0; i < 15.0; i = i + 2.0) {
+			float sum2 = fract(2.0*texture(Source, TexD + i*yy).a) + fract(2.0*texture(Source, TexD + i*yy -xx).a) + fract(2.0*texture(Source, TexD + i*yy+xx).a); if (sum2 < 0.75) b2 = b2 + 2.0; else break; }
+	
+		if (((cbi > bri) && (b1+b2) < 14.0) || (b1+b2) < 3.0) linres = linecb.y;
+		if ((ntsc_dith == 2.0) && linres == linecb.y) if(sbi > 0.5*cbi || sbi < bri) linres = linebar.y;
+	}
+		float nd = max(res-1.0, 0.0);
+		dd = 1.0 + (1.0-linres) * nd;
+		res /= dd;
+	}
 
-   float ntsc_sizex = (params.ntsc_samp > 1.5) ? params.OriginalSize.x : ((params.OriginalSize.x < 450.0) ? params.OriginalSize.x : (phase == 2.0) ? 320.0 : 256.0);
-   vec2 one_x = 0.25 / ntsc_sizex.xx;
-   one_x.x = one_x.x / res / speedup;
-   one_x.y = one_x.y / speedup;
+	float ntsc_sizex = (params.ntsc_samp > 1.5) ? params.OriginalSize.x : ((params.OriginalSize.x < 450.0) ? params.OriginalSize.x : (phase == 2.0) ? 320.0 : 256.0);
+	vec2 one_x = 0.25 / ntsc_sizex.xx;
+	one_x.x = one_x.x / res / speedup;
+	one_x.y = one_x.y / speedup;
    
-   vec3 signal = vec3(0.0);
-   if (params.ntsc_phase > 3.5) { luma_filter_3_phase = luma_filter_2_phase; }
+	vec3 signal = vec3(0.0);
+	if (params.ntsc_phase > 3.5) { luma_filter_3_phase = luma_filter_2_phase; }
 
-   float offset = 0.0; int i = 0; float j = 0.0;
-   vec3 wsum = 0.0.xxx;
-   vec3 sums = wsum;
-   vec3 tmp  = wsum;  
+	float offset = 0.0; int i = 0; float j = 0.0;
+	vec3 wsum = 0.0.xxx;
+	vec3 sums = wsum;
+	vec3 tmp  = wsum;  
 
-   if(phase < 2.5)
-   {
-      one_x.y = one_x.y/params.ntsc_cscale;
-      vec3 dx = vec3(one_x.x, one_x.y, 0.0);
-      float mit = 1.0;
-      float iloop = params.ntsc_taps;
-      iloop = max(iloop, 8.0); mit = 1.0 + 0.04*pow(smothstep(16.0, 8.0, iloop), 0.5);
-      vec3 dx1 = dx; dx.x*=mit;
-      int loopstart = int(32.0 - iloop);
-	  int j = loopstart;
+	if(phase < 2.5)
+	{
+		one_x.y = one_x.y/params.ntsc_cscale;
+		vec3 dx = vec3(one_x.x, one_x.y, 0.0);
+		float mit = 1.0;
+		float iloop = params.ntsc_taps;
+		iloop = max(iloop, 8.0); mit = 1.0 + 0.04*pow(smothstep(16.0, 8.0, iloop), 0.5);
+		vec3 dx1 = dx; dx.x*=mit;
+		int loopstart = int(32.0 - iloop);
+		int j = loopstart;
 	  
-      for (i = loopstart; i < 32; i++)
-      {
-         offset = float(i-loopstart); dx1.xy = (offset - iloop)*dx.xy;
-         j = i - loopstart;
-		 sums = fetch_offset(dx1);
-         tmp = vec3(luma_filter_2_phase[i], chroma_filter_2_phase[j].xx);
-         wsum = wsum + tmp;
-         signal += sums * tmp;
-      }
-      j = int(iloop);
-	  tmp = vec3(luma_filter_2_phase[TAPS_2_phase], chroma_filter_2_phase[j], chroma_filter_2_phase[j]);
-      wsum = wsum + wsum + tmp;
-      signal += texture(Source, vTexCoord).xyz * tmp;
-      signal = signal / wsum;
-   }
-   else
-   {
-      one_x.y = one_x.y/params.ntsc_cscale1;
-      vec3 dx = vec3(one_x.x, one_x.y, 0.0);
-      float mit = 1.0;
-      float iloop = min(params.ntsc_taps, TAPS_3_phase);
-      if (params.ntsc_phase > 3.5) { iloop = max(iloop, 8.0); mit = 1.0 + 0.04*pow(smothstep(16.0, 8.0, iloop), 0.5); }
-      vec3 dx1 = dx; dx.x*=mit;
-      int loopstart = int(32.0 - iloop);
-	  
-      for (i = loopstart; i < 32; i++)
-      {
-         offset = float(i-loopstart); dx1.xy = (offset - iloop)*dx.xy;
-         sums = fetch_offset(dx1);
-         tmp = vec3(luma_filter_3_phase[i], chroma_filter_3_phase[i].xx);
-         wsum = wsum + tmp;
-         signal += sums * tmp;
-      }
-      tmp = vec3(luma_filter_3_phase[TAPS_2_phase], chroma_filter_3_phase[TAPS_2_phase], chroma_filter_3_phase[TAPS_2_phase]);
-      wsum = wsum + wsum + tmp;
-      signal += texture(Source, vTexCoord).xyz * tmp;
-      signal = signal / wsum;
-   }
+		for (i = loopstart; i < 32; i++)
+		{
+			offset = float(i-loopstart); dx1.xy = (offset - iloop)*dx.xy;
+			j = i - loopstart;
+			sums = fetch_offset(dx1);
+			tmp = vec3(luma_filter_2_phase[i], chroma_filter_2_phase[j].xx);
+			wsum = wsum + tmp;
+			signal += sums * tmp;
+		}
+		j = int(iloop);
+		tmp = vec3(luma_filter_2_phase[TAPS_2_phase], chroma_filter_2_phase[j], chroma_filter_2_phase[j]);
+		wsum = wsum + wsum + tmp;
+		signal += texture(Source, vTexCoord).xyz * tmp;
+		signal = signal / wsum;
+	}
+	else
+	{
+		one_x.y = one_x.y/params.ntsc_cscale1;
+		vec3 dx = vec3(one_x.x, one_x.y, 0.0);
+		float mit = 1.0;
+		float iloop = min(params.ntsc_taps, TAPS_3_phase);
+		if (params.ntsc_phase > 3.5) { iloop = max(iloop, 8.0); mit = 1.0 + 0.04*pow(smothstep(16.0, 8.0, iloop), 0.5); }
+		vec3 dx1 = dx; dx.x*=mit;
+		int loopstart = int(32.0 - iloop);
 
-   signal.x = clamp(signal.x, 0.0, 1.0);
+		for (i = loopstart; i < 32; i++)
+		{
+			offset = float(i-loopstart); dx1.xy = (offset - iloop)*dx.xy;			 sums = fetch_offset(dx1);
+			tmp = vec3(luma_filter_3_phase[i], chroma_filter_3_phase[i].xx);
+			wsum = wsum + tmp;
+			signal += sums * tmp;
+		}
+		tmp = vec3(luma_filter_3_phase[TAPS_2_phase], chroma_filter_3_phase[TAPS_2_phase], chroma_filter_3_phase[TAPS_2_phase]);
+		wsum = wsum + wsum + tmp;
+		signal += texture(Source, vTexCoord).xyz * tmp;
+		signal = signal / wsum;
+	}
 
-   if (params.ntsc_ring > 0.05)
-   {
-      vec2 dx = vec2(params.OriginalSize.z / min(res, 1.0) / speedup, 0.0);
-      float a = get_luma(texture(PrePass0, vTexCoord - 2.0*dx).rgb);
-      float b = get_luma(texture(PrePass0, vTexCoord -     dx).rgb);
-      float c = get_luma(texture(PrePass0, vTexCoord + 2.0*dx).rgb);
-      float d = get_luma(texture(PrePass0, vTexCoord +     dx).rgb);
-      float e = get_luma(texture(PrePass0, vTexCoord         ).rgb);	  
-      signal.x = mix(signal.x, clamp(signal.x, pow(min(min(min(a,b),min(c,d)),e), params.ntsc_gamma), pow(max(max(max(a,b),max(c,d)),e), params.ntsc_gamma)), params.ntsc_ring);
-   }
+	if (params.ntsc_ring > 0.05)
+	{
+		vec2 dx = vec2(one_x.x, 0.0);
+		float a = 1.0; float b = 0.0;
+		for (float i = -12.0; i <= 12.0; i++)
+		{
+			float tmp = texture(Source, vTexCoord +  i*dx).x; a = min(a, tmp); b = max(b, tmp);
+		}	  
+		signal.x = mix(signal.x, clamp(signal.x, a, b), params.ntsc_ring);
+	}
+
+	signal.x = clamp(signal.x, 0.0, 1.0);
    
-   float orig = get_luma(texture(PrePass0, TexD * vec2(speedup, 1.0)).rgb);
-   orig = pow(orig, params.ntsc_gamma);   
-   FragColor = vec4(signal, orig);
+	float orig = get_luma(texture(PrePass0, TexD * vec2(speedup, 1.0)).rgb);
+	orig = pow(orig, params.ntsc_gamma);   
+	FragColor = vec4(signal, orig);
 }  
