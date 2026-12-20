@@ -1,0 +1,366 @@
+# VCRT shader chain (The Analog Absolute) - Copyright (C) 2026 Oldpainless
+# SPDX-License-Identifier: GPL-2.0-or-later
+# This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation;
+# either version 2 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+# without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License (the LICENSE file) for more details.
+# pkg241 (2026-12-15): VCRT_MASK_PEAK = the preset own full-depth lattice peak at 2160p (read from the shader): Sony 3.0352, Astro / Aero / Blast 3.7546 (was 2.5, a T4 compromise). Lower resolutions clamp to full depth (1440p 3.000, 1080p 2.019). Includes pkg240 and pkg238.
+# pkg238 (2026-12-15): BALANCED least-squares sub-pixel drive (Change 29): R, G, B stripe fundamentals at equal amplitude and exact 120 deg on R-W-B-G (was 76/94/82 % of ideal with phase errors). 1080p identical to pkg237. VCRT_MASK_PEAK unchanged (2.5).
+# pkg237 (2026-12-15): the PANEL SETUP CHART is back inside the four presets (VCRT_GAMMA_CAL, V42, default Off) as in pkg225; no separate chart preset; VCRT_LINK stays removed. Picture at default = pkg236 = pkg233 = pkg225.
+# pkg236 (2026-12-14): VCRT_LINK (4:2:2 link switch) removed for good (frame-time cost); picture = pkg225/pkg233 at default.
+# pkg234 (2026-12-14): PERF - the setup chart moved out of vcrt_output.slang into its own preset VCRT_Setup_Chart.slangp (the output pass lost ~480 SPIR-V instructions, 43-rect tables, a CalText sampler and the VCRT_GAMMA_CAL branch); picture bit-identical to pkg233.
+# pkg228 (2026-12-14): contrast and G2 restored to pkg225 values (the real 240p Test Suite PLUGE and grey ramp showed 225 tone correct at the black end); Change 24 kept (VCRT_LINK withdrawn in pkg236).
+# pkg226 (2026-12-14): on pkg225. (1) TONE LADDER = THE PHYSICAL REFERENCES: CHASSIS_CONTRAST_V 7.53 V (= gain ratio 0.86, the one 'white = nominal drive 1.0' reference, M51387P CONT-pin curve T2) and NANAO_G2_SCREEN_V 0 (Brightness/G2 at the manual working point 'raster just extinguished', cut-off b = 0) replace the pkg133 least-squares fit to the glass-approved pkg94 ladder (T4: contrast x1.035-1.048, G2 -7.7..-17.6 V = cut-off -0.0175), which crushed shadows (Sony code 16 at 0.52 of the 2.5 gun law, code 32 at 0.79) and lifted 128-192 by 4-6 %. Delivered light now follows V^2.5 within 1-2 % from code 4 to 192 (Sony 1080p and 2160p). Code 255 stays at 0.85 of the law: the SDR hard clip of the scanline crest (unchanged). (2) VCRT_LINK restored (pkg211d, dropped by the pkg212 rebuild): 0 = TV carries 4:4:4 (default, output bit-identical to pkg225 apart from the tone ladder), 1 = TV in a 4:2:2 picture mode (mask depth cut until the 4:2:2 chroma error of the lattice is <= 13/255). Bench only, not rig-tested.
+# pkg206 (2026-12-08): damper wires on the aperture grille (Sony only), Change 21 in vcrt_output.slang; nothing else changed from pkg205.
+# pkg205 (2026-12-08): on pkg204. (1) VCRT_MASK_PEAK 4.0 -> 6.0 (all presets): a slot lattice peaks about 18 % higher than a grille (bridges), so at 4.0 the slot presets' gap between stripes was still capped (row-averaged floor 0.27 of mean at grey 64 vs 0.04 for the grille); at 6.0 it is 0.01, the Sony is bit-identical to 4.0. (2) Lattice phase against the panel pixel grid chosen for the best luminance stripe fundamental (Change 19). (3) Slot masks: equal mean light in adjacent triads (Change 20). Bench only, glass pending.
+# pkg204 (2026-12-08): on pkg203. MASK DEPTH IS ONE VALUE FOR R, G AND B (vcrt_output.slang Change 18). The headroom limiter used to set a deeper mask for the dimmer colour channels of a coloured pixel than for the brightest one (Sony tan wall in the user's framebuffer: depth R 0.52 / G 1.01 / B 1.69), which gives blue-yellow stripe fringes a real mask cannot make. kc = min over the three colours (the brightest channel limits). Mean colour unchanged; greys unchanged. Bench only, glass pending.
+# pkg203 (2026-12-08): on pkg202. MASK DEPTH: VCRT_MASK_PEAK 2.0 (shader default, capped the black gap between phosphor stripes at EVERY light level: trough/peak 0.35 at grey codes 16-160) -> 4.0, now listed in the preset parameters (OSD). The panel-headroom limiter is unchanged: depth still fades above ~75 percent code. Measured Sony 2160p: trough/peak 0.35 -> 0.01 up to code 128, same mean light to code 96 (-0.1 percent at 128, -6.7 percent at 160, -2 percent at 192, 0 at 224 and 255). Bench only, glass pending.
+# pkg202 (2026-12-08): on pkg201. SONY ABL SENSE-NODE TIME CONSTANT 133 -> 110 ms (abl_tau 8.0 -> 6.6 frames @60 Hz). Source: Sony AA-2C manual schematic + parts list: R376 10k x C373 1uF at CXA2025AS pin 26 (10 ms) + C376 10uF at pin 27 ABLFIL x 10k (datasheet equivalent circuit shows 10k and 1.2k at pin 27, filter R not stated) = 110 ms (T3). Nothing else changed; Astro, Aero, Blast byte-identical to pkg201. Bench only, not rig-tested.
+# pkg197 (2026-12-07): on pkg196. (1) THE DEAD SCENE-LUMINANCE PASS IS REMOVED (vcrt_scene_lum.slang, AvgLumPass; its output had been 0 since pkg95 because the mip chain it read was never enabled; no consumer is left): 24 -> 23 passes, bit-identical to pkg196 on 12 frames x 4 presets. (2) SPACE CHARGE FOLLOWS THE ANODE: the x^8 bloom term of the spot law scales with the generalised perveance ~ V_a^-3/2 about the mean sag (T3; +0.76 % spot at white for a 3 % sag, none below I = 0.75). (3) THE H SIZE POT DILUTES THE LIGHT over the longer scan (1 / size_along; H size -8/+8 %: light x1.084 / x0.928, ideal 1.087 / 0.926). Default pots with EHT_DROP 0: bit-identical to pkg196.
+# pkg196 (2026-12-07): on pkg195. THE BEAM SPOT IS A FIXED SIZE ON THE GLASS UNDER RASTER ZOOM. The EHT sag, the B+ ripple and the H/V size pots enlarge the picture (line pitch) but not the spot (electrostatic scaling: the focus voltage tracks the anode): the cross-line zoom joins the local line-pitch factor s124_J in the beam core, so scanline modulation follows the pitch (V size -8/0/+8 %: 0.316/0.422/0.529, fixed-spot model 0.318/0.422/0.526) and the vertical half of the raster area dilution comes from the unit-energy lines themselves; the Chroma light gain exponent is 1.56 + the mean-sag restore (was 2.06). Defaults: identity to <= 3 codes (the 2.5e-4 ripple term is now in the pitch).
+# pkg195 (2026-12-07): on pkg194. THE EHT (FINAL-ANODE) SAG IS NOW PER SCAN LINE, plus the field-rate (Talbot-Plateau) gain.  (1) Two new passes (EhtLoad = the beam current of each line, EhtSag = the reservoir dD/dt = (S A(t) - D)/tau solved exactly along the field with the recovery in the vertical blanking, tau = EHT_TAU 4.7 ms, drop of a full white field EHT_DROP 3 % of V0 (T2 Sencore Tech Tip 195)) drive the raster size (1/sqrt(1-D), line by line) in the beam and chroma passes and the light of each line ((1-D)^2.06 relative to the load-weighted mean state, T3).  (2) RETIRED: the 216.7 ms (13 frame, T4) frame-mean HV-load EMA, the HV grid sums, the dead lum_eff / sigma EMAs and global_anode_sag in the line / beam passes, and the non-causal +-0.01 % yoke-inertia spot wobble (sin of the frame counter x the output pixel size).  (3) Talbot-Plateau: time-averaged light and the ABL current sense go as the field rate f / 59.94 (1.000 at the 59.94 Hz default).  Passes 22 -> 24; EHT_DROP 0 = no sag.  See README_pkg195.txt.
+# pkg194 (2026-12-06): on pkg193b (pkg192 beam retrace + pkg193 mains-phase law + pkg193b field-rate readout). EVERY PROCESS THAT HAS A TIME CONSTANT NOW RUNS ON THE CONTENT STEP (1 / the field rate the core reports, OriginalFPS; FIELD_HZ overrides; 59.94 if unknown), not on a hard-wired 1/60 s. Re-expressed in seconds, locked values unchanged (u = 60 / f_step = 1 at 60.00 Hz, bit-identical there): phosphor tail (power law S ~ t^-p, T2 US5825124; states keep their fixed time constants, the first-window share follows the sourced S(T); red exponential), ABL sense node (MS9-29 50 ms, Sony / Eizo 133 ms), HV-load and scene smoothing EMAs (216.7 ms; unsourced T4 design value, unchanged), spot-size load EMA, mask-dome heat balance (45 s, lateral conduction). No new parameter; FIELD_HZ now also reaches the tail, scene, veil and line passes. See README_pkg194.txt.
+# pkg191b (2026-12-06): pkg191 + two parameter labels shortened to RetroArch's 63-character limit (CHASSIS_BRIGHT_V, NANAO_G2_SCREEN_V were 77 and 71 characters: "Invalid #pragma parameter line", preset failed to load). Nothing else changed.
+# pkg191 (2026-12-06): on the locked pkg187 base + pkg188 + pkg189 + pkg190. THE BIAS CONTROLS ARE NOW CATHODE VOLTS: Brightness (VR284), the three cut-off pots (VR201-203) and Screen (G2). New parameters (old ids retired so saved overrides in drive units are ignored): CHASSIS_BRIGHT_V, NANAO_R/G/B_CUTOFF_V, NANAO_G2_SCREEN_V, plus the two physical scales CRT_SWING_V (cathode white swing: MS9-29 66 V T3, MS-2931 70 V T2, Sony 150 V T4) and CRT_CUTOFF_K (cut-off volts per G2 volt 0.15, T2 AN-656). At the shipped values the picture is identical to pkg190 (max pixel diff 0, 4 presets x 1080/1440/2160/2160 16:9).
+# pkg189 (2026-12-06): on the locked pkg187 base + pkg188. BRIGHTNESS (VR284) RANGE IS NOW THE PHYSICAL ONE: CHASSIS_BRIGHT -0.50..+0.50 -> -0.58..+0.22 (fraction of nominal white drive, a DC pedestal after contrast). Top +0.22 = the manual-I-1 raster of ~0.8 ft-L against the 42 ft-L white state through the gun law (LAW_A1 2.5, G2 -0.04): 0.775 ft-L (T1 procedure, T3 maths). Bottom -0.58 = the total pot sweep of ~0.8 of the white swing below that (T3/T4: datasheet V16 3.0->3.5 V gives 1.1 V of pedestal against ~1.4 V white swing; no real V16 reading exists). 0 = raster just extinguished, the manual working point. All presets keep CHASSIS_BRIGHT = 0: picture bit-identical to pkg188.
+# pkg188 (2026-12-06): on the locked pkg187 base. (1) TUBE SHAPE IS 4:3: CURV_V = CURV_H x 3/4 on every chassis (a 4:3 face: the sag across the height is 3/4 of the sag across the width; Sony already was). The width sag CURV_H is kept as the anchor; the measured MS9-29 sag ratio (27.3 / 18.6 mm) and any other departure from the 4:3 shape is the deflection board's job (GEO_* pots), not the tube's. CURV_V: Astro/Aero 0.0229 -> 0.0253, Blast 0.0104 -> 0.0141, Sony 0.0300 unchanged. (2) BRIGHTNESS (VR284) is a DC pedestal AFTER contrast (cathode passes); the head pass no longer adds it ahead of contrast/drive. CHASSIS_BRIGHT = 0 in every preset: picture bit-identical to pkg187 except the curvature.
+# pkg183 (2026-12-05): LONG-RANGE STRAY-LIGHT KERNEL SMOOTHED (vcrt_veil_field_law1.slang): the four rings (nothing inside 94 mm, then a jump) are replaced by a smooth monotone falloff of the same flux (flat core 100 mm, raised-cosine to 400 mm); removes the faint one-code island below a full-width bright line. Everything else = pkg182.
+# pkg182 (2026-12-05): PERF, same maths: the HV-load and ABL sense sums (2880 serial ElectronPass samples done by 2 pixels of the chroma pass) are now formed by two tiny passes (8 x 6 block sums, then 1 texel) before the chroma pass; pass numbers from the chroma pass on shift by 2 (shaders = 22). Everything else = pkg179.
+# pkg181 (2026-12-05): = pkg179 exactly (veil ring fix, no dither). pkg180 ([[dont_unroll]] on the chroma pass ABL/HV loops) is REVERTED: measured 56.46 fps vs 58.18 for pkg179 on the rig.
+# pkg179 (2026-12-05): ROOT CAUSE of the lifted, moving bands under a bright line (Gradius III, Sony): the veil pass sampled its stray-light rings with point taps more than a texel apart, so a thin bright source made the glow jump +-50 % from veil texel to texel (falls, rises, falls; slope kinks every 32 px) and the 8-bit link turned that into bands. Fix: three explicit box-average passes (VeilL1..L3, vcrt_veil_box2.slang) and ring taps read the copy matched to their spacing (vcrt_veil_field_law1.slang). The pkg173 output DITHER (a mask for this, and not what a CRT does) is removed. Ring tables, weights and every flat-field level unchanged.
+# pkg178 (2026-12-05): PERF only - vcrt_output.slang pixel-invariant maths moved to the vertex stage (veil share, 1/PANEL_GAMMA, dither frame offset, doming scale) and the doming block skipped for the aperture grille (factor is exactly 1); picture identical to pkg177 (Astro, Blast, Aero 0 differing samples; Sony 9 of 16.3 M samples differ by 1 code).
+# pkg176 (2026-12-05): veil / rebound audit. The electron-rebound share (1.57 pct of delivered light) came from a Monte Carlo of the MS9-29 SHADOW mask (82 pct of the backscattered electrons hit the mask) and was applied to every tube. With the aperture grille (VCRT_MTYPE 2, the Sony) the rebound share is now x 0.25/0.82 = 0.48 pct (grille cuts off ~25 pct of the beam, T4). Slot-mask presets (Astro, Aero, Blast) are unchanged. No new parameter; nothing else changed vs pkg175.
+# pkg175 (2026-12-05): ONE gamma in the output pass (the hidden VCRT_PANELG 2.2 is removed: veil and mask now follow PANEL_GAMMA like the picture; bit-identical at PANEL_GAMMA 2.2) + pkg174 veil kernel + pkg173 output dither.
+# pkg171 (2026-12-04) 'curvature' rev 4: physics audit of pkg170. (1) TATE: the tube is turned 90 degrees, so output x is the tube's short axis: CURV_H / CURV_V now swap in Warp when TATE is on (all four Warp copies). (2) The pkg169 cross-line Jacobian is removed again (s125_W = 1): perspective scales the spot and the line pitch by the same factor, so it cannot change pitch / spot; pkg169/170 were 0.8-1.5 % too dark from it. Landscape picture otherwise identical to pkg170.
+# pkg170 (2026-12-04) 'curvature' rev 3: c_shape renamed CURV_C = CORNER RELIEF of the faceplate sag (sag z = A u^2 + B v^2 - CURV_C (A+B) u^2 v^2; 0 = sphere, corner sag = A+B; MS9-29 0.20 = least-squares fit of the manual contour; Blast 0.0 from R2400/R2440/R2390 (corner 24.0 vs A+B 23.7 mm); Sony 0.2 kept = the approved look). NOTE the sense is the opposite of the old Curvature Shape: higher now means flatter corners. Sony curvature back to the approved 0.04 / 0.03 (CURV_H / CURV_V). Everything else as pkg169.
+# pkg168 (2026-12-04): CRT GEOMETRY = VIEWER'S VIEW OF A RECESSED FACEPLATE. Warp() no longer pushes the picture outward with a fixed barrel term; the phosphor sits at depth z (sag) behind the tangent plane and the eye at distance D sees a point at lateral x at x' = x D/(D+z) (parallax of the curved face; inverse solved per pixel, 3 fixed-point steps). Edges of the raster therefore scroll slower than the centre, as on a real tube. No new knob; the viewing distance is folded into CURV_H/CURV_V. CURV_H 0.04 / CURV_V 0.03 = the glass-approved Sony curve (old warpY 0.04 = horizontal, old warpX 0.03 = vertical, axes now named by what they do); edge bow checked equal to the old map (corner 2.7 / 1.7 % vs 2.4 / 1.8 %). T4, no Sony radius sourced. Same shaders as pkg163 otherwise (beam core kB + non-kB, law1, vcrt_output). Not glass-tested.
+# pkg161 (2026-12-03): vs pkg160 only change = vcrt_output.slang forced-lattice depth factor vbl removed (=1.0). 2160p unchanged (vbl was already 1 there).
+# pkg160 (2026-12-03): Sony VCRT_PH 0.65 -> 0.93 mm (triad pitch read from the user's close-up photos of the real KV-32XBR48: triad = 0.456 line pitch, 240 lines over 487.7 mm; T3). Nothing else changed from pkg158.
+# pkg144 (2026-12-01): ABL COMPLETED AS THE CHASSIS CIRCUIT. Smooth knee (VCRT_ABLKNEE 0.15 x onset; exactly 1.0 gain below the onset) and an RC sense node solved implicitly (flash drawn first, then pulled down). VCRT_ABLK is now 1 (limiter in the loop); set VCRT_ABLK 0 for the pkg143 picture, bit-identical. VCRT_ABLSAT refitted so a full field at max contrast = 21/42 ft-L (manual point, +-0.8 %): standard presets keep the clip compensation, HEADROOM presets 1.000 (no clip left to compensate). File names unchanged for drop-in.
+# pkg143 (2026-12-01): new output parameter VCRT_WHITE (display headroom, the pkg140 mechanism) added at 1.000000 = pixel-identical to pkg142. The *_HEADROOM presets next to this file set it to the tube's own 1/crest (line crest / mean at white, measured unclipped: Astro 1.19, Aero 1.18, Sony 1.19, Blast 1.59).
+# pkg142 (2026-12-01): pkg141 with the purity test REMOVED (user glass test: better with it off). VCRT_PUR (the pkg124 T4 dim-gun scaling of a saturated pixel, not a tube mechanism) is gone from vcrt_output.slang, its OSD entry and all four presets; the picture is identical to pkg141 with VCRT_PUR 0. Preset file names keep "purity" so the files stay drop-in replacements.
+# pkg141 (2026-12-01): MULTI-FRAME POWER-LAW PHOSPHOR TAIL, base pkg139 (user: "use 139 as the base"; "in isolation a CRT effect is not visible, in the whole chain it is"). The green and blue afterglow is now the sourced power law S(t) = S16 (t/16 ms)^-p (T2 US5825124 Table 1: p 0.663 G, 0.848 B; continuation T3) carried by THREE exponential states per colour instead of one (the old single state r 0.632 / 0.556 was heavier than the power law in frames 3-5 and lighter from frame ~8: 0.005 vs 0.009 % at frame 10, 0 vs 0.003 % at frame 20, which the 8-bit encode lifts to codes 3 and 2 on black). Fit error 3.4 % (G) / 5 % (B) of the remaining energy over 60 frames, energy conserved exactly (own-window share 1 - S1 unchanged). One new pass (TailPassB, a quarter of the pixels of the tail grid, half float with SCALE 4096 against subnormal stall) before the beam core; the Chroma pass sums all states and adds them to the direct emission, so the tail goes through matrix, halation, veil, mask and the single clip like any emitted light. VCRT_ABLK shipped 0 (the presets are named ABL_off; pkg139 shipped 1, which was wrong). Everything else byte-identical to pkg139.
+# pkg138 (2026-11-30): VCRT_TAILS and VCRT_FPS removed (user decision): the physical tail (sourced US5825124 Table 1, T2; derivation T3: red exponential 3.8e-6, green 0.00584 / r 0.632, blue 0.00483 / r 0.556 per frame at T = 1/60 s) is the only phosphor tail, and the mask-dome time constants are back at 45 s = 2700 frames at 60 Hz. The pkg94 trail look (T4) lives on in pkg136 / pkg137 (VCRT_TAILS 1). Everything else as pkg137. The file name still says T4tails for continuity with the earlier packs; the tails are no longer T4.
+# pkg139 (2026-11-30): ABL IS NOW THE CHASSIS LOOP (user go-ahead: item 1 of the cascade list; pkg138 is the fallback). The video gain at the contrast pin falls with the beam current the tube actually draws: G = exp(-k (I - I_th)+), I = sensed mean beam current (1 = full-field white), solved each frame as the fixed point of G = G(I(G)) and relaxed with the loop time constant (Chroma pass, metadata texel 3; the cathode passes read it one frame later). The manual's 21:42 ft-L point is reproduced at max contrast on every tube (0.4995-0.5004 of the calibrated white). New per-tube chassis constants: VCRT_ABLTH (onset, T4 0.35), VCRT_ABLTAU (frames; 3 MS9-29, 8 MS-2931 and Sony, T3/T4), VCRT_ABLREF (sensed current of a full-field white, measured), VCRT_ABLSAT (light-vs-current factor at white, fitted per tube by the service procedure). VCRT_ABLK 1 = in the loop, 0 = limiter bypassed = bit-identical to pkg138 (white and 50 % band checked). Frames whose mean current is under the onset (windows, bars, greys, steps and colour charts: max pixel diff 0) are unchanged. The old lum_eff stand-in limiter in the beam core is removed (it would limit full white twice).
+# pkg137 (2026-11-30): the pkg136 audit fix list (ABL excluded, set aside by the user). (1) VCRT_TAILS 0 = the PHYSICAL tail, now frame-rate aware (new parameter VCRT_FPS, default 60 = the signal's vertical frequency; RetroArch 1.18 does not give the frame rate to slang shaders): red Y2O2S:Eu single exponential through the table's 0.25 % @ 8 ms (S1 = r = 3.8e-6 at 60 Hz; was the 5e-4 detection-limit bound 4.55e-4), G/B power laws through the table's 8 ms and 16 ms points (S1 G 0.00584 / B 0.00483 at 60 Hz, r 0.632 / 0.556: unchanged at 60 Hz). VCRT_TAILS 1 = the user's T4 look, unchanged. (2) Convergence is laid on each tube's own 4:3 screen (VCRT_SCRH; was 590 x 443 mm for every tube). (3) Mask doming acts on shadow-mask tubes only (MTYPE 0/1), off for aperture grille (Sony); dome geometry and time constants follow VCRT_SCRH and VCRT_FPS. (4) Labels: gun exponent 2.5 is the empirical gun law (T2 Poynton 2.35-2.55), not Child-Langmuir; peaking SHAPE and Sony the colour control 1.10 labelled T4. (5) Dead pass removed (ToneLUT, read by nothing): 17 -> 16 passes, HAL_LIGHT / TONE_POST list entries removed. Image change vs pkg136 (TAILS 1): grey ladder within 0.05 %, pixels differ only by the convergence geometry (mean 0.1-0.5 of 255).
+# pkg136 (2026-11-30): REMOVED parameters (19), image identical to pkg135 (fallback): scangamma (read by no pass), the legacy gun-path switches LAW1 (hard-wired 1) / GUN_EMP / BK_ON / TN_ON / TR_KEY_OWN / TONE_KEY_OWN / SONY_DEC / LAW_A2 (= LAW_A1) / LAW_VC, identity hooks VCRT_LAW / VCRT_GAIN / gamma_c, and switches fixed at their shipped position VCRT_FREB (0.0157) / VCRT_HEAD (1) / VCRT_MGEO (1) / VCRT_MWARP (1) / SPOT_SHAPE (0) / VCRT_MXK (1). Nothing else changed.
+# pkg135 (2026-11-30): deflection-board pots added (GEO_*: H/V size VR285/VR287, H/V position VR286/VR288, H size limit VR452, V.Lin VR401, Trap VR453, Parallelogram VR552, Side pincushion VR450, yoke tilt). All at their neutral values: render bit-identical to pkg134.
+# pkg134 (2026-11-30): two new physical pots, default values identical to pkg133: NANAO_SUBCON (Sub-Contrast VR204, dB, default 0) and VCRT_ABLFF (ABL VR205 full-field ft-L, default 21; only acts with VCRT_ABLK > 0, shipped 0). Input-resolution cost: scale_y3..6 2.25/0.444/2.25/0.444 -> 1.0 and the legacy gun path in the cathode passes is skipped when LAW1 = 1 (uniform branch). Render output bit-identical to pkg133.
+# pkg133 (2026-11-29): the tube's own pots, no new parameter and no shader change vs pkg129. CHASSIS_CONTRAST 0.860000 -> 0.899000 (Contrast VR283, x1.045) and NANAO_G2_SCREEN 0 -> -0.040000 (Screen G2). Least-squares fit of Contrast and G2 (cutoff offset b = G2/2.27907 inside L = K (s x - b)^2.5) to the pkg94 grey ladder, codes 24-192, gave on all four tubes independently s 1.035-1.048 and G2 -0.034..-0.042 (T4: glass-approved pkg94 reference; the manual gives the procedure, not pot positions).
+# pkg129 TEST (T4, NOT physics): pkg124 LAW1_OURS_ABL_off_T4_purity + VCRT_TAILS 1 = pkg94's own trail measured single-step per channel (R 0.165 / G 0.0723 / B 0.0679, r 0.33 / 0.17 / 0.17) in place of the sourced tails (T2/T3: red 4.55e-4, G 0.00584, B 0.00483). The pkg125 stand-in (red 0.0219) came from a capture rendered twice and under-stated pkg94 about 8x.
+# pkg124 TEST (T4, NOT physics): pkg123 LAW1_OURS_ABL_off (pure 2.5 gun law, beam limiter OFF, VCRT_ABLK 0) + VCRT_PUR 1: the dim gun of a saturated pixel is scaled by 1 - 0.40 (1 - c/max)^4 in delivered light, fitted to pkg94 dim-gun loss (patch grid G137 beside B253 -17 %, G64 -49 %, G200 -2 %). Enters in the pkg94 Chroma pass; no video amp or neck board part produces it (E-B0279 read). Glass 2026-11-27: ABL-on T4 too dim, this is the ABL-off version.
+# REVERT-1 (2026-11-24, pack 105, user glass test of pack 104: too sharp, washed out, raised mids and floor). Pack 104 applied the line-depth scale of ONE hi-res PC monitor (NIDL ViewSonic P815, T2) to this tube class and then raised VCRT_GAIN to recover white. Measured on the user's Out Run pair: mids +21..42 pct vs pkg94.
+# Now: SIGMA_FLOOR x1.25 back to the glass-referenced vertical spot scale (T4; T2 P815 is used for the SHAPE G(1)/G(.5) only, SPOT-2 reference scaled with it), VCRT_GAIN 1.000 (white and mids fall back on pkg94 levels within 1..4 pct), HORIZ_SHARP 0.260 (T4, glass-referenced: edge 10-90 equals pkg94's 7-8 px at 2637; it is the Gaussian sigma in source px whose MTF is 26 pct at 640 dots; the manual does not state its criterion: 50 pct = 0.187, 10 pct = 0.342).
+# STRAY 2026-11-19: veil pass = vcrt_veil_field_law1.slang (faceplate halo + electron-rebound halo of the mask/grille, T3 F_REB 1.57 pct of delivered light; vcrt_output* removes the scattered share from the direct light). No new parameter.
+# PERSIST agent 2026-11-19 (LAW1 time phosphor): the zero-writing beam-grid pass (alias BeamGridPass) is now shaders/vcrt/vcrt_persist_tail.slang: it keeps the second persistence state T (energy of earlier flashes, per phosphor, clean linear light) and the Chroma pass adds it to the direct emission. Constants and derivation (T2 US5825124 Table 1, T3) are in the headers of vcrt_persist_tail.slang and the Chroma shader. No parameter, no slider.
+#   Preset values: every value the chain still reads is unchanged; values of parameters that no remaining pass declares (CS CP TNTC the colour control WP post_br contr pre_bb sega_fix BP s_sharp iscan iscans scans vigstr) are dropped.
+#   Gun law: the signal stays a code value (a drive voltage) through SignalPass; the single gun law, pure power 2.5 (LAW1 1, LAW_A1 = LAW_A2 2.5), is applied once in the Cathode pass. SIGNAL_GAMMA 2.4 is not a decode of the signal here.
+#   Everything below this block is the LAW1 preset's own history, unchanged.
+# pkg95b (glass report 2026-11-17): detail ratio removed, halation at the single-law scale (fixed constant), spot shape as pkg94 (SPOT_SHAPE 0), HAL_LIGHT 0. Bench only.
+# pkg95b HORIZ_SHARP 0.187 (was glass-tuned 0.3842 in the double-law chain). CORRECTED 2026-11-17: 0.187 is the Gaussian sigma (source px) whose MTF is 50 pct at the MS9-29 manual 2-2-1 figure of 640 dots; the 10 pct MTF criterion gives 0.342. The manual does not state which criterion it uses, so the value is OPEN. The amplifier part alone (16 MHz) is 0.053 src px, acting before the gun law.
+# pkg87 PHYS2 (2026-11-15): Astro AUTO on the BARE physical gun: no empirical tone tables anywhere (GUN_EMP 0 = GUN_TRIM bump and V28 table off, TN_ON 0, BK_ON 0, TONE_POST 0), SIGNAL_GAMMA 2.30 (one gun exponent), P815 spot shape (SPOT_SHAPE 1), halation in display light (HAL_LIGHT 1, stand-in weights). Grey ladder follows the measured-CRT curve of ITU-R BT.1886 Appendix 1 (exponent 3.0 below V 0.35, 2.6 above, b = 0) within +-8 pct from code 32 up; it is DARKER in shadows than pkg83, which sits up to 1.3-1.7x that curve at codes 32-64. Shadows are lifted physically with Brightness (CHASSIS_BRIGHT, = the b of Appendix 1), not with tables. Bench only, glass check pending.
+# pkg81 (2026-11-13): pkg80 with ONE parameter changed in every preset: TONE_KEY_OWN 1 -> 0 (the locked r6c max-keyed toe/shoulder, as in pkg68b). Nothing else differs from pkg80.
+# pkg80 (2026-11-13): pkg76 with ONE change: Astro CHASSIS_CONTRAST 0.92 -> 0.88 (removes the +5..+10 % lift of lows/mids that entered in pkg73). Everything else bit-identical to pkg76.
+# pkg76 (2026-11-12): pkg75 + mask and veil combined in delivered light (mask was M^0.917 at PANEL_GAMMA 2.40, veil 1.5-1.9x strong); VCRT_PANELG 2.2; WOLED layout 5 option. Bench only, glass pending.
+# pkg73 (2026-11-12): pkg72 + technician calibration vs sourced CRT targets. Astro CHASSIS_CONTRAST 0.90->0.92 (white 0.961->0.976 of 143.9 nit ref, mids on the 2.4-2.5 gun-law envelope).
+# s136g pack (supersedes s136f). Chroma v32w = v32v + TONE_SHAPE (flat-field transfer moved from the 2.5 power law to the glass-approved v16 curve g 2.68 e 0.033), Astro/Aero only. ABL_SPEC stays opt-in (default 0).
+# s136c pack (supersedes s136b). Chroma v32r: inverted G/B saturation knee replaced by a compressive sqrt law; dead preset parameters (afterglow_r/g/b, ELECTRON_*_CUTOFF, DRIVE_MIX, sat, ilaced, MESH_GAIN_CURVE) removed -- they matched no shader parameter and had no effect.
+# s134 pack (supersedes s133). Electron beam core v49s134 (shared saturation on the interlaced path, re-calibrated residuals); line A/B v49s132, Chroma v32h, Cathode unchanged. See CHANGELOG_s134.txt.
+# EXPERIMENTAL s126: s123 (sourced S-type line-pitch terms) + fixed-size beam spot measured against the local line pitch -- harness-verified, glass check pending.
+# Sega Arcade Astro City — AUTO SYNC — final [The Analog Absolute] OLED
+# Certified v253.00 Master System Baseline — Native 15kHz Nanao MS9 Profiles Active [1.2]
+# OSD Interface Level: All Sub-Cabinet Controls Prioritized Natively into True Layout Slots
+# 2026-11-18 SIGMA_FLOOR 1.05 (was 0.90) = the vertical spot size (the FOCUS setting). NO measured spot exists for this tube: the manual's '640 dots x 405 lines' has no stated definition (sister manuals define it as display area / phosphor pitch), and the criteria give 0.73 (line pairs) .. 1.47 (10 pct MTF). 1.05 sits inside that range; it gives valley/peak 0.46 / 0.63 at codes 128 / 192, equal to the glass-approved pkg94 (0.453 / 0.638). Labelled stand-in until a real line profile is found.
+# 2026-11-18 SIGMA_FLOOR 1.03 = the vertical spot size (FOCUS), UNSOURCED, glass-referenced stand-in: the pkg94 value (0.850000) was fitted inside the double-law chain; on the single-law chain Sony: valley/peak ~0.43 / ~0.59 at codes 128 / 192 (pkg94 0.426 / 0.611). No measured spot exists for this tube.
+shaders = 23
+# === VCRT OSD HEADER (s143 r6b): declares all VCRT settings first; pixel-identical pass-through ===
+shader0 = shaders/vcrt/vcrt_osd_head_ours.slang
+filter_linear0 = false
+alias0 = SignalPass
+# === SIGNAL METADATA PASSES (ours): AvgLumPass (scene level) and SignalMetaPass (alpha constants: 1/SIGNAL_GAMMA, interlace flag) ===
+shader1 = shaders/vcrt/vcrt_signal_meta.slang
+filter_linear1 = false
+# pkg197: in RetroArch the filter setting of the pass that FOLLOWS the OSD head is the one every later pass uses to read SignalPass, and that must stay nearest. The removed scene-luminance pass used to hold that setting (false); the SignalMetaPass now follows the OSD head, so it carries the false (it reads nothing itself; its own output is read nearest/linear by the next pass's setting).
+alias1 = SignalMetaPass
+float_framebuffer1 = true
+scale_type1 = source
+scale1 = 1.000000
+# L5: the cathode drive is consumed only at source-texel centres. x stays on the 1400 beam grid (bit-identical sampling for every source width); y = 2.25 x source lines (504 rows for 224 lines, 1080 for 480) instead of 1080. It sits directly after the SignalMetaPass metadata pass (input-sized) so that scale_type source tracks the content line count.
+# pkg70 K AT SOURCE WIDTH (cost fix, no physics change): a source-width copy of the Cathode (CathodeSrc, same values at the source-texel centres) feeds a SOURCE-sized K pass (ElectronLineB1: one texel per source pixel, TATE transposed). Both must run before the 1400-wide chain because scale_type source is relative to the PREVIOUS pass.
+shader2 = shaders/vcrt/post_linearize_cathode_emission_s143_src_phys.slang
+filter_linear2 = true
+float_framebuffer2 = true
+alias2 = CathodeSrc
+shader2_textures = SignalPass
+scale_type_x2 = source
+scale_x2 = 1.000000
+scale_type_y2 = source
+scale_y2 = 1.000000
+shader3 = shaders/vcrt/real_TV_v49s143_post_linearize_electron_line_B1_K_src_phys_kB.slang
+filter_linear3 = false
+float_framebuffer3 = true
+alias3 = ElectronLineB1
+shader3_textures = SignalPass;ChromaPassFeedback;SignalMetaPass;CathodeSrc
+scale_type_x3 = source
+scale_x3 = 1.000000
+scale_type_y3 = source
+scale_y3 = 1.000000
+shader4 = shaders/vcrt/post_linearize_cathode_emission_s143_phys.slang
+filter_linear4 = true
+float_framebuffer4 = true
+alias4 = CathodePass
+shader4_textures = SignalPass
+scale_type_x4 = absolute
+scale_x4 = 1400.0
+scale_type_y4 = source
+scale_y4 = 1.000000
+# L5: one row per source line: 0.444444 x the 2.25 x source-line cathode = source lines (rounded by RetroArch; |error| < 0.25 row for any line count). Rows needed = source lines (TATE: source width, which is the smaller side of a portrait frame).
+shader5 = shaders/vcrt/real_TV_v49s143_post_linearize_electron_line_A_phys_kB.slang
+filter_linear5 = false
+float_framebuffer5 = true
+scale_type_x5 = absolute
+scale_x5 = 1400.0
+alias5 = ElectronLineA
+shader5_textures = SignalPass;ChromaPassFeedback;SignalMetaPass;CathodePass
+scale_type_y5 = source
+scale_y5 = 1.000000
+# per-line beam scalars
+shader6 = shaders/vcrt/real_TV_v49s143_post_linearize_electron_line_B0_sigma_phys_kB.slang
+filter_linear6 = true
+float_framebuffer6 = true
+scale_type_x6 = absolute
+scale_x6 = 1400.0
+alias6 = ElectronLineB
+shader6_textures = SignalPass;ChromaPassFeedback;SignalMetaPass;CathodePass
+scale_type_y6 = source
+scale_y6 = 1.000000
+shader7 = shaders/vcrt/real_TV_v49s143_post_linearize_electron_line_B2_norm_phys_kB.slang
+filter_linear7 = false
+float_framebuffer7 = true
+scale_type_x7 = absolute
+scale_x7 = 1400.0
+alias7 = ElectronLineB2
+shader7_textures = SignalPass;ChromaPassFeedback;SignalMetaPass;CathodePass
+scale_type_y7 = source
+scale_y7 = 1.000000
+# --- s117: Electron split into per-source-line physics (LineA/LineB, once per source line) + analytic erf-footprint raster at full output height ---
+# erf(x) table (2048 x 1, R32F, sampled with hardware linear interpolation in the raster)
+shader8 = shaders/vcrt/real_TV_v49s117_electron_erf_lut.slang
+filter_linear8 = false
+scale_type_x8 = absolute
+scale_x8 = 2048.0
+scale_type_y8 = absolute
+scale_y8 = 1.0
+alias8 = ElectronErfLUT
+# pkg195: EHT sag stage 1: the beam current of each scan line (256 bins), from CathodeSrc (vcrt_eht_load.slang)
+shader9 = shaders/vcrt/vcrt_eht_load.slang
+filter_linear9 = false
+wrap_mode9 = clamp_to_edge
+scale_type_x9 = absolute
+scale_x9 = 258
+scale_type_y9 = absolute
+scale_y9 = 1
+alias9 = EhtLoadPass
+shader9_textures = CathodeSrc;SignalMetaPass
+# pkg195: EHT sag stage 2: the reservoir solved along the field (vcrt_eht_sag.slang); reads its own previous end state as EhtSagPassFeedback
+shader10 = shaders/vcrt/vcrt_eht_sag.slang
+filter_linear10 = false
+wrap_mode10 = clamp_to_edge
+scale_type_x10 = absolute
+scale_x10 = 259
+scale_type_y10 = absolute
+scale_y10 = 1
+alias10 = EhtSagPass
+shader10_textures = EhtLoadPass
+# === BEAM GRID (vcrt_beam_grid.slang, alias BeamGridPass kept because the shared passes declare that sampler name; it writes zero) ===
+# s143 r8b (2160p set): pane height FIXED 1080 rows; beam stages run at viewport height (= 2160 rows at 2160p), no downsample pass
+shader11 = shaders/vcrt/vcrt_persist_tail.slang
+filter_linear11 = true
+scale_type_x11 = absolute
+scale_x11 = 1400.0
+scale_type_y11 = absolute
+scale_y11 = 1080.0
+float_framebuffer11 = true
+alias11 = BeamGridPass
+# pkg141: tail state 3 + red + marker, coarse grid (a quarter of the pixels of the tail grid), half float; see vcrt_persist_tail.slang
+shader12 = shaders/vcrt/vcrt_persist_tail_b.slang
+filter_linear12 = true
+wrap_mode12 = clamp_to_edge
+scale_type_x12 = absolute
+scale_x12 = 700.0
+scale_type_y12 = absolute
+scale_y12 = 540.0
+alias12 = TailPassB
+# raster: erf footprint of the lines at output rows. scale_y15 = 1.0 -> full viewport height (0.5 reproduces the old half-height geometry)
+shader13 = shaders/vcrt/real_TV_v49s143_post_linearize_electron_beam_core_phys_kB.slang
+filter_linear13 = true
+float_framebuffer13 = true
+scale_type_x13 = absolute
+scale_x13 = 1400.0
+scale_type_y13 = absolute
+scale_y13 = 2016.0
+alias13 = ElectronPass
+shader13_textures = SignalPass;BeamGridPass;ChromaPassFeedback;SignalMetaPass;CathodePass;ElectronLineA;ElectronLineB;ElectronErfLUT;ElectronLineB1;ElectronLineB2;EhtSagPass
+shader14 = shaders/vcrt/vcrt_abl_sums_b.slang
+filter_linear14 = false
+wrap_mode14 = clamp_to_edge
+scale_type_x14 = absolute
+scale_x14 = 8
+scale_type_y14 = absolute
+scale_y14 = 6
+alias14 = AblSumB
+shader14_textures = ElectronPass
+shader15 = shaders/vcrt/vcrt_abl_sums_c.slang
+filter_linear15 = false
+wrap_mode15 = clamp_to_edge
+scale_type_x15 = absolute
+scale_x15 = 1
+scale_type_y15 = absolute
+scale_y15 = 1
+alias15 = AblSumPass
+shader16 = shaders/vcrt/real_TV_v32za_post_linearize_phosphor_chroma_lock_law1.slang
+filter_linear16 = false
+float_framebuffer16 = true
+alias16 = ChromaPass
+scale_type_x16 = absolute
+scale_x16 = 1400.0
+scale_type_y16 = absolute
+scale_y16 = 2016.0
+shader16_textures = SignalPass;SignalMetaPass;BeamGridPass;ElectronPass;ChromaPassFeedback;CathodePass;TailPassB;AblSumPass;EhtSagPass
+feedback9 = true
+shader17 = shaders/vcrt/vcrt_veil_down_dome.slang
+filter_linear17 = true
+float_framebuffer17 = true
+wrap_mode17 = clamp_to_edge
+scale_type_x17 = absolute
+scale_x17 = 84
+scale_type_y17 = absolute
+scale_y17 = 63
+alias17 = VeilPass
+shader18 = shaders/vcrt/vcrt_veil_box2.slang
+filter_linear18 = true
+float_framebuffer18 = true
+wrap_mode18 = clamp_to_edge
+scale_type_x18 = absolute
+scale_x18 = 42
+scale_type_y18 = absolute
+scale_y18 = 32
+alias18 = VeilL1
+shader19 = shaders/vcrt/vcrt_veil_box2.slang
+filter_linear19 = true
+float_framebuffer19 = true
+wrap_mode19 = clamp_to_edge
+scale_type_x19 = absolute
+scale_x19 = 21
+scale_type_y19 = absolute
+scale_y19 = 16
+alias19 = VeilL2
+shader20 = shaders/vcrt/vcrt_veil_box2.slang
+filter_linear20 = true
+float_framebuffer20 = true
+wrap_mode20 = clamp_to_edge
+scale_type_x20 = absolute
+scale_x20 = 11
+scale_type_y20 = absolute
+scale_y20 = 8
+alias20 = VeilL3
+shader21 = shaders/vcrt/vcrt_veil_field_law1.slang
+filter_linear21 = true
+# float_framebuffer15 removed (STANDINS item 3): the pass declares #pragma format R32G32B32A32_SFLOAT; the 16-bit float of float_framebuffer stalls the slow mask-heating state
+wrap_mode21 = clamp_to_edge
+scale_type_x21 = absolute
+scale_x21 = 84
+scale_type_y21 = absolute
+scale_y21 = 63
+alias21 = VeilField
+feedback19 = true
+# STANDINS item 3: VeilField keeps its own previous output (alpha = shadow-mask thermal state, mask doming); the veil downsample pass (14, vcrt_veil_down_dome.slang) averages it into the alpha of its texel (0,0) for the output pass.
+shader22 = shaders/vcrt/vcrt_output.slang
+filter_linear22 = true
+scale_type_x22 = viewport
+scale_x22 = 1.000000
+scale_type_y22 = viewport
+scale_y22 = 1.000000
+# =============================================================================
+# PARAMETERS (All original Astro Nanao MS9 values preserved)
+# =============================================================================
+SIGNAL_GAMMA = 2.400000
+PANEL_GAMMA = 2.200000
+# PASS 11 CONTROLLER CHANNELS:
+# SCAN-2 (2026-11-23, BRIEF10 amendment 2): SIGMA_FLOOR x 0.800 (T4: absolute scale calibrated to the T2 flat-field modulation Cm 65 % @ .5 Lmax, 36 % @ Lmax, NIDL ADA415157 P815, single-Gaussian vertical spot; was 1.030000).
+SIGMA_FLOOR = 1.030000
+BLOOM_K = 1.000000
+BLOOM_EXP = 1.500000
+HORIZ_SHARP = 0.260000
+CHASSIS_SYNC = 1.000000
+CHASSIS_PROFILE = 1.000000
+CHASSIS_CONTRAST_V = 7.7419
+NANAO_G2_SCREEN_V = -17.551019
+NANAO_SUBCON = 0.000000
+GEO_HSIZE = 0.000000
+GEO_VSIZE = 0.000000
+GEO_HPOS = 0.000000
+GEO_VPOS = 0.000000
+GEO_HSLIM = 10.000000
+GEO_VLIN = 0.000000
+GEO_TRAP = 0.000000
+GEO_PARA = 0.000000
+GEO_SPC = 0.000000
+GEO_TILT = 0.000000
+# PASS 12 SERVICE MENU:
+NANAO_R_GAIN_V = 4.4000
+NANAO_G_GAIN_V = 4.4000
+NANAO_B_GAIN_V = 4.4000
+NANAO_R_CUTOFF_V = 0.000000
+NANAO_G_CUTOFF_V = 0.000000
+NANAO_B_CUTOFF_V = 0.000000
+CHASSIS_BRIGHT_V = 0.000000
+CRT_SWING_V = 150.000000
+CRT_CUTOFF_K = 0.150000
+INTERLACE_LINES = 400.000000
+VCRT_WINDOW_LINES = 224.000000
+INTERLACE_MODE = 1.000000
+# SCAN-3 (2026-11-23, BRIEF10 amendment 3): white-level calibration, flat white (linear, centre) = .95-.96 with the T2 vertical spot (SCAN-1/2); was 1.000000.  Mids scale by the same factor in linear light.
+VCRT_SUBPX = 3.000000
+VCRT_MTYPE = 2.000000
+VCRT_PH = 0.930000
+VCRT_PV = 0.560000
+VCRT_BR = 0.150000
+VCRT_STRIPE = 0.600000
+CURV_H = 0.040000
+CURV_V = 0.030000
+CORNER_R = 0.020000
+CURV_C = 0.200000
+parameters = SIGNAL_GAMMA;VCRT_WINDOW_LINES;PANEL_GAMMA;VCRT_SUBPX;VCRT_MTYPE;VCRT_PH;VCRT_PV;VCRT_BR;VCRT_STRIPE;VCRT_MRES;VCRT_SCRH;VCRT_MPXMIN;VCRT_PANELH;CURV_H;CURV_V;CURV_C;BLOOM_K;SIGMA_FLOOR;CHASSIS_SYNC;CHASSIS_PROFILE;TATE;CHASSIS_CONTRAST_V;NANAO_R_GAIN_V;NANAO_G_GAIN_V;NANAO_B_GAIN_V;NANAO_R_CUTOFF_V;NANAO_G_CUTOFF_V;NANAO_B_CUTOFF_V;CHASSIS_BRIGHT_V;CRT_SWING_V;CRT_CUTOFF_K;INTERLACE_LINES;INTERLACE_MODE;VCRT_MRAD;VCRT_MPG;VCRT_MPGY;VCRT_MD;VCRT_GLASS_T;SAT_SCALE;VCRT_MSCALE;VCRT_CHROMA;CHROMA_GAIN;VCRT_ABL;NANAO_G2_SCREEN_V;NANAO_SUBCON;GEO_HSIZE;GEO_VSIZE;GEO_HPOS;GEO_VPOS;GEO_HSLIM;GEO_VLIN;GEO_TRAP;GEO_PARA;GEO_SPC;GEO_TILT;VCRT_WHITE;VCRT_WP;VCRT_WPX;VCRT_WPY;VCRT_MASK_PEAK;VCRT_GAMMA_CAL
+textures = GrainLUT;CalText
+GrainLUT = shaders/vcrt/grain_lut_s143.png
+GrainLUT_linear = false
+GrainLUT_mipmap = false
+GrainLUT_wrap_mode = clamp_to_edge
+CalText = shaders/vcrt/cal_text_s143.png
+CalText_linear = true
+CalText_mipmap = false
+CalText_wrap_mode = clamp_to_edge
+
+VCRT_MRAD = 0.000000
+VCRT_MPG = 0.125000
+VCRT_MPGY = 0.000000
+VCRT_MD = 0.000000
+VCRT_GLASS_T = 13.300000
+SAT_SCALE = 0.300000
+VCRT_MSCALE = 1.000000
+VCRT_MPXMIN = 0.000000
+VCRT_SCRH = 487.700000
+# pkg128 (height T1/T2, pitch T4 stand-in): VCRT_SCRH 487.7 mm = KV-32XBR48 32 in viewable 4:3 (Sony operating instructions, Specifications; 4:3 height = 32 x 0.6 in). VCRT_PH 0.65 mm grille pitch is NOT published (manual and crtdatabase list none); bracket 0.52 (lower bound, was) to about 0.9 (SD TV slot masks 0.60 / 0.75 / 0.90 mm at 13 / 19 / 25 in, repairfaq 4.5); 0.65 sits inside it. Replace when a measured pitch exists.
+VCRT_CHROMA = 0.000000
+LAW_A1 = 2.500000
+CHROMA_GAIN = 1.100000
+# pkg121 TEST LADDER R0_pkg120_baseline: only these two values differ between the four rungs of this tube
+VCRT_ABL = 1.000000
+VCRT_WHITE = 1.000000
+VCRT_MASK_PEAK = 3.035200
+VCRT_GAMMA_CAL = 0.000000
+EHT_DROP = 3.000000
+EHT_TAU = 4.700000
+VCRT_WP = 0.000000
+VCRT_WPX = 0.312700
+VCRT_WPY = 0.329000
