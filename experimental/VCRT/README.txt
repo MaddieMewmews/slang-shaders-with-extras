@@ -1,4 +1,4 @@
-VCRT shader chain (The Analog Absolute) - by Oldpainless - Release 1.2 TEST BUILD (picture identical to Releases 1 and 1.1)
+VCRT shader chain (The Analog Absolute) - by Oldpainless - Release 1.2
 
 Install: keep this VCRT folder together (the presets find shaders/vcrt next to them) inside your RetroArch or Batocera "shaders" folder.
 Load:    Quick Menu > Shaders > Load Shader Preset > VCRT > pick a preset.

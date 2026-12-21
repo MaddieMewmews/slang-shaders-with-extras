@@ -235,7 +235,7 @@ void main() { gl_Position = global.MVP * Position; vTexCoord = TexCoord; }
 #pragma stage fragment
 layout(location = 0) in vec2 vTexCoord;
 layout(location = 0) out vec4 FragColor;
-precision mediump float;
+precision highp float;
 layout(set = 0, binding = 1) uniform sampler2D SignalPass;
 layout(set = 0, binding = 5) uniform sampler2D ChromaPassFeedback;   // pkg120 ABL: metadata texel 2 (alpha) = frame-mean beam current / full-field white, same read as the line passes
 float vcrt_abl_gain()
