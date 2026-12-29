@@ -182,9 +182,9 @@ else
 if (params.ntsc_fonts > 0.255)
 {    
 	for (float i = 0.0; i < 15.0; i = i + 2.0) {
-		float sum1 = fract(2.0*texture(NPass1, texcoord0 - i*yy).a) + fract(2.0*texture(NPass1, texcoord0 - i*yy -xx).a) + fract(2.0*texture(NPass1, texcoord0 - i*yy+xx).a); if (sum1 < 0.75) lb1 = lb1 + 2.0; else break; }
+		float sum1 = fract(2.0*textureLod(NPass1, texcoord0 - i*yy,0.0).a) + fract(2.0*textureLod(NPass1, texcoord0 - i*yy -xx,0.0).a) + fract(2.0*textureLod(NPass1, texcoord0 - i*yy+xx,0.0).a); if (sum1 < 0.75) lb1 = lb1 + 2.0; else break; }
 	for (float i = 1.0; i < 14.0; i = i + 2.0) {
-		float sum2 = fract(2.0*texture(NPass1, texcoord0 + i*yy).a) + fract(2.0*texture(NPass1, texcoord0 + i*yy -xx).a) + fract(2.0*texture(NPass1, texcoord0 + i*yy+xx).a); if (sum2 < 0.75) lb2 = lb2 + 2.0; else break; }	 
+		float sum2 = fract(2.0*textureLod(NPass1, texcoord0 + i*yy,0.0).a) + fract(2.0*textureLod(NPass1, texcoord0 + i*yy -xx,0.0).a) + fract(2.0*textureLod(NPass1, texcoord0 + i*yy+xx,0.0).a); if (sum2 < 0.75) lb2 = lb2 + 2.0; else break; }	 
 
 if ((lb1+lb2) < 14.0)
 {  

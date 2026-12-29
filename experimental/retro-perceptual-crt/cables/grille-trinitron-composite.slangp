@@ -1,0 +1,51 @@
+shaders = 6
+
+shader0 = "../shaders/rp-encode.slang"
+filter_linear0 = false
+scale_type_x0 = absolute
+scale_x0 = 753
+scale_type_y0 = source
+scale_y0 = 1.0
+float_framebuffer0 = true
+
+shader1 = "../shaders/rp-separate.slang"
+filter_linear1 = false
+scale_type_x1 = absolute
+scale_x1 = 753
+scale_type_y1 = source
+scale_y1 = 1.0
+float_framebuffer1 = true
+
+shader2 = "../shaders/rp-decode.slang"
+alias2 = "Decoded"
+filter_linear2 = false
+scale_type_x2 = absolute
+scale_x2 = 753
+scale_type_y2 = source
+scale_y2 = 1.0
+float_framebuffer2 = true
+
+shader3 = "../shaders/rp-abl-mean.slang"
+filter_linear3 = true
+scale_type3 = absolute
+scale_x3 = 32
+scale_y3 = 24
+float_framebuffer3 = true
+
+shader4 = "../shaders/rp-abl.slang"
+alias4 = "ABL"
+filter_linear4 = false
+scale_type4 = absolute
+scale_x4 = 1
+scale_y4 = 1
+float_framebuffer4 = true
+
+shader5 = "../shaders/rp-tube.slang"
+filter_linear5 = false
+scale_type5 = viewport
+scale5 = 1.0
+
+parameters = "RP_TV;RP_CABLE;RP_SNOW"
+RP_TV = 2.0
+RP_CABLE = 2.0
+RP_SNOW = 0.0

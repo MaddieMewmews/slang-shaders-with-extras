@@ -104,7 +104,10 @@ void main()
 	int cable = int(params.RP_CABLE + 0.5);
 	int k = int(floor(vTexCoord.x * params.OutputSize.x));
 	int row = int(floor(vTexCoord.y * params.SourceSize.y));
-	vec3 c = textureLod(Source, vec2((float(k) + 0.5) * params.OutputSize.z, vTexCoord.y), 0.0).rgb;
+	// the console's picture, nearest pixel
+	ivec2 osz = textureSize(Source, 0);
+	ivec2 op = ivec2(min(int((float(k) + 0.5) * params.OutputSize.z * float(osz.x)), osz.x - 1), min(row, osz.y - 1));
+	vec3 c = texelFetch(Source, op, 0).rgb;
 	if (cable == 0) { FragColor = vec4(c, 1.0); return; }
 	// NTSC YUV of the console's (gamma-encoded) RGB, as the console's encoder forms it
 	float Y = dot(c, vec3(0.299, 0.587, 0.114));

@@ -1,6 +1,6 @@
 #version 450
 
-// Retro Perceptual CRT, step 5 of 5: the tube.
+// Retro Perceptual CRT, last step: the tube.
 // Beam spot (scanlines; the light comes from the previous pass, already through the tube gamma), phosphors and white of each TV, and the phosphor mask drawn in whole pixels of
 // your screen (the "hypothetical TVs" of Retro Perceptual: 3 pixels per triad, so the mask never beats against the
 // pixel grid, at any resolution). Values from the Retro Perceptual research (see README.md).
@@ -8,6 +8,7 @@
 layout(push_constant) uniform Push
 {
 	vec4 SourceSize;
+	vec4 DecodedSize;
 	vec4 OriginalSize;
 	vec4 OutputSize;
 	uint FrameCount;
@@ -16,6 +17,7 @@ layout(push_constant) uniform Push
 	float RP_MASK;
 	float RP_PHOSPHOR;
 	float RP_MASKSIZE;
+	float RP_ABL;
 } params;
 
 #pragma parameter RP_TV "TV: 0 dots CT-100 | 1 slots 1084S | 2 grille Trinitron" 2.0 0.0 2.0 1.0
@@ -23,6 +25,7 @@ layout(push_constant) uniform Push
 #pragma parameter RP_MASK "Phosphor mask" 1.0 0.0 1.0 1.0
 #pragma parameter RP_PHOSPHOR "Phosphors: 0 TV's own | 1 CT-100 (1954) | 2 SMPTE C 9300K" 0.0 0.0 2.0 1.0
 #pragma parameter RP_MASKSIZE "Mask size: 0 auto | 1 triad 3 px | 2 triad 6 px (4K)" 0.0 0.0 2.0 1.0
+#pragma parameter RP_ABL "Beam current limiter (ABL)" 1.0 0.0 1.0 1.0
 
 layout(std140, set = 0, binding = 0) uniform UBO
 {
@@ -43,7 +46,16 @@ void main()
 #pragma stage fragment
 layout(location = 0) in vec2 vTexCoord;
 layout(location = 0) out vec4 FragColor;
-layout(set = 0, binding = 2) uniform sampler2D Source;
+layout(set = 0, binding = 2) uniform sampler2D Source;   // the beam current limiter's mean light (1 x 1)
+layout(set = 0, binding = 3) uniform sampler2D Decoded;  // the decoded picture, in light
+
+// One row of the decoded picture at a horizontal position, with the GPU's bilinear filter. An aliased pass is handed to
+// the others with the filter of the pass right after it (RetroArch's Vulkan and GL3 drivers: pass_outputs[i] takes
+// passes[i + 1]'s source filter), so the presets set the limiter's first pass, which reads by texel, to linear.
+vec3 dec(float x, int row)
+{
+	return textureLod(Decoded, vec2(x, (float(row) + 0.5) * params.DecodedSize.w), 0.0).rgb;
+}
 
 // Tube phosphors and white to the sRGB primaries of your screen, without chromatic adaptation (a 9300 K white looks
 // bluish, as it did in front of that TV), scaled so that no channel of the white goes over 1. Rows of the matrix.
@@ -70,7 +82,7 @@ float cov(float a, float lo, float hi, float P)
 void main()
 {
 	int tv = int(params.RP_TV + 0.5);
-	float lines = params.SourceSize.y;
+	float lines = params.DecodedSize.y;
 	float field = lines > 300.0 ? lines * 0.5 : lines;          // 480i: two fields share the same tube lines
 	float sV = SPOT_V * lines / field;                           // spot height in source rows
 	float sH = SPOT_H / field * 0.75;                            // spot width as a fraction of the picture width (4:3)
@@ -81,20 +93,25 @@ void main()
 	// Each spot keeps its energy (its profile is divided by its own width).
 	// Lines taken: 4 in 240p (the largest spot, 0.46 rows, weighs under 1e-4 of its peak 2 rows away); 6 in 480i,
 	// where the spot spans two rows of the frame.
+	// Beam current limiter (as in Retro Perceptual): the TV measures the mean beam current and, past its limit, lowers the
+	// drive of the whole picture: g = min(1, 0.467 / mean light), 0.467 = 1.4 mA / (4 mA at white x 0.75 of the time with
+	// picture) (RCA patent US 5,313,294; 3.5 to 4 mA peak in TV tubes). The mean comes from the two previous passes, with
+	// a 55 ms time filter (Sony patent US 3,980,822). The lower current also makes the spot smaller.
+	float gA = params.RP_ABL > 0.5 ? min(1.0, 0.467 / max(texelFetch(Source, ivec2(0), 0).r, 1e-4)) : 1.0;
 	float yr = vTexCoord.y * lines - 0.5, l0 = floor(yr);
 	int lo = lines > 300.0 ? -2 : -1, hi = lines > 300.0 ? 3 : 2;
 	vec3 light = vec3(0.0);
 	for (int l = lo; l <= hi; l++)
 	{
 		float row = l0 + float(l), dy = yr - row;
-		float ty = (row + 0.5) / lines;
-		vec3 Lc = textureLod(Source, vec2(vTexCoord.x, ty), 0.0).rgb;
+		int ri = int(row);
+		vec3 Lc = gA * dec(vTexCoord.x, ri);
 		vec3 g = max(pow(min(Lc, vec3(1.5)), vec3(0.375)), vec3(0.35));
 		float gx = max(max(g.r, g.g), g.b), dx = sH * gx;
 		// horizontal profile: Gaussian taps at -2..2 spot widths (weights exp(-i^2/2), normalized)
-		vec3 acc = 0.4026199 * Lc
-			+ 0.2442013 * (textureLod(Source, vec2(vTexCoord.x - dx, ty), 0.0).rgb + textureLod(Source, vec2(vTexCoord.x + dx, ty), 0.0).rgb)
-			+ 0.0544887 * (textureLod(Source, vec2(vTexCoord.x - 2.0 * dx, ty), 0.0).rgb + textureLod(Source, vec2(vTexCoord.x + 2.0 * dx, ty), 0.0).rgb);
+		vec3 acc = 0.4026199 * Lc + gA * (
+			  0.2442013 * (dec(vTexCoord.x - dx, ri) + dec(vTexCoord.x + dx, ri))
+			+ 0.0544887 * (dec(vTexCoord.x - 2.0 * dx, ri) + dec(vTexCoord.x + 2.0 * dx, ri)));
 		vec3 sv = sV * g;
 		light += exp(-dy * dy / (2.0 * sv * sv)) / (sv * 2.5066283) * acc;
 	}

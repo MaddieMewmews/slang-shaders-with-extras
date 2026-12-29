@@ -300,9 +300,9 @@ float luma_filter_3_phase[33] = float[33](
 			}
 	  
 		for (float i = 0.0; i < 15.0; i = i + 2.0) {
-			float sum1 = fract(2.0*texture(Source, TexD - i*yy).a) + fract(2.0*texture(Source, TexD - i*yy -xx).a) + fract(2.0*texture(Source, TexD - i*yy+xx).a); if (sum1 < 0.75) b1 = b1 + 2.0; else break; }
+			float sum1 = fract(2.0*textureLod(Source, TexD - i*yy,0.0).a) + fract(2.0*textureLod(Source, TexD - i*yy -xx,0.0).a) + fract(2.0*textureLod(Source, TexD - i*yy+xx,0.0).a); if (sum1 < 0.75) b1 = b1 + 2.0; else break; }
 		for (float i = 1.0; i < 15.0; i = i + 2.0) {
-			float sum2 = fract(2.0*texture(Source, TexD + i*yy).a) + fract(2.0*texture(Source, TexD + i*yy -xx).a) + fract(2.0*texture(Source, TexD + i*yy+xx).a); if (sum2 < 0.75) b2 = b2 + 2.0; else break; }
+			float sum2 = fract(2.0*textureLod(Source, TexD + i*yy,0.0).a) + fract(2.0*textureLod(Source, TexD + i*yy -xx,0.0).a) + fract(2.0*textureLod(Source, TexD + i*yy+xx,0.0).a); if (sum2 < 0.75) b2 = b2 + 2.0; else break; }
 	
 		if (((cbi > bri) && (b1+b2) < 14.0) || (b1+b2) < 3.0) linres = linecb.y;
 		if ((ntsc_dith == 2.0) && linres == linecb.y) if(sbi > 0.5*cbi || sbi < bri) linres = linebar.y;
@@ -336,7 +336,7 @@ float luma_filter_3_phase[33] = float[33](
 		int loopstart = int(32.0 - iloop);
 		int j = loopstart;
 	  
-		for (i = loopstart; i < 32; i++)
+		for (i = clamp(loopstart,0,31); i < 32; i++)
 		{
 			offset = float(i-loopstart); dx1.xy = (offset - iloop)*dx.xy;
 			j = i - loopstart;
@@ -361,7 +361,7 @@ float luma_filter_3_phase[33] = float[33](
 		vec3 dx1 = dx; dx.x*=mit;
 		int loopstart = int(32.0 - iloop);
 
-		for (i = loopstart; i < 32; i++)
+		for (i = clamp(loopstart,0,31); i < 32; i++)
 		{
 			offset = float(i-loopstart); dx1.xy = (offset - iloop)*dx.xy;			 sums = fetch_offset(dx1);
 			tmp = vec3(luma_filter_3_phase[i], chroma_filter_3_phase[i].xx);

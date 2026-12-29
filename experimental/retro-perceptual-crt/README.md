@@ -8,13 +8,15 @@ These are not models of specific TVs: they are hypothetical TVs built to look ri
 
 ## Presets
 
-| TV | Mask | Colors | Presets |
+| TV | Mask | Colors | Preset |
 |---|---|---|---|
-| Dots | Delta dots, 2 × 2 pixels each | RCA CT-100 (1954): early P22 phosphors, illuminant C white, I and Q demodulators of the 1953 standard | `dots-ct100-rgb`, `-svideo`, `-composite`, `-rf` |
-| Slots | Slot mask (the "bricks" of most TVs) | Commodore 1084S: SMPTE C primaries, 9300 K white, standard decoder axes | `slots-1084s-rgb`, `-svideo`, `-composite`, `-rf` |
-| Grille | Aperture grille, optional damper wires | Trinitron of the family room: SMPTE C primaries, 9300 K white, Sony CXA2025AS decoder (warmer reds and skin), 2-line comb filter | `grille-trinitron-rgb`, `-svideo`, `-composite`, `-rf` |
+| Dots | Delta dots, 2 × 2 pixels each | RCA CT-100 (1954): early P22 phosphors, illuminant C white, I and Q demodulators of the 1953 standard | `dots-ct100` |
+| Slots | Slot mask (the "bricks" of most TVs) | Commodore 1084S: SMPTE C primaries, 9300 K white, standard decoder axes | `slots-1084s` |
+| Grille | Aperture grille, optional damper wires | Trinitron of the family room: SMPTE C primaries, 9300 K white, Sony CXA2025AS decoder (warmer reds and skin), 2-line comb filter | `grille-trinitron` |
 
 The 9300 K white is not adapted to your screen: it looks bluish, as it did in front of those TVs.
+
+One preset per TV, starting on the RGB cable; the cable is a shader parameter (see Cables). The `cables` folder also has a preset for each TV and cable (`dots-ct100-composite`, `grille-trinitron-rf`...), for one-click loading or so RetroArch remembers the cable without saving anything.
 
 ## A bit of history
 
@@ -42,6 +44,10 @@ What this costs: the triad's size is set by your screen's pixels, not by a real 
 
 ## Cables
 
+Each preset starts on RGB. To change the cable: Quick Menu → Shaders → Shader Parameters → **Cable** (0 RGB, 1 S-Video, 2 composite, 3 RF). The change applies at once.
+
+RetroArch does not remember parameter changes by itself. To keep a TV on a cable, either load its preset from the `cables` folder, or save your own: Quick Menu → Shaders → Save → Save Shader Preset As… (or save it for the core or the game, so it loads automatically).
+
 - **RGB:** each channel at 4.2 MHz. No encoder or decoder, so the TV's decoder does not change the colors.
 - **S-Video:** luma at 4.2 MHz, color at 0.8 MHz (CT-100: I at 1.5 MHz, Q at 0.5 MHz).
 - **Composite:** brightness and color in one signal, the color riding on the NTSC subcarrier. The TV takes the color out with a 2 to 4 MHz band-pass and a narrow trap in the luma (±0.31 MHz); what slips through are the dots that crawl along color edges. The Trinitron uses a 2-line comb filter instead: almost full luma detail, with the comb's own artifacts on vertical color changes.
@@ -58,6 +64,7 @@ What this costs: the triad's size is set by your screen's pixels, not by a real 
 | Phosphor mask | on / off |
 | Phosphors | 0 the TV's own, 1 RCA CT-100 (1954: early P22, illuminant C white), 2 SMPTE C with 9300 K white (the 1084S and the Trinitron). Only the phosphors and the white change; the mask and the decoder stay the TV's own. |
 | Mask size | 0 auto (a 6-pixel triad from 1800 lines up, 3 pixels below), 1 always 3 pixels, 2 always 6 pixels (each mask pixel drawn as 2 × 2) |
+| Beam current limiter (ABL) | on (default) / off: a mostly bright picture is dimmed, as the TV's current limiter did |
 
 ## Installation
 
@@ -69,13 +76,14 @@ For the mask to look right, run RetroArch at your screen's native resolution. In
 
 ## How it works
 
-Up to five passes (each preset leaves out the ones its cable does not use: RGB and S-Video run 3, composite 4, RF 5). The signal passes work on lines of 753 samples (4 × the NTSC color subcarrier over the 52.6 µs of active video), so blur, color dots and snow keep their physical size whatever the game's resolution.
+The main presets run 7 passes; the presets in `cables` leave out the signal passes their cable does not use (RGB and S-Video run 5, composite 6, RF 7). The signal passes work on lines of 753 samples (4 × the NTSC color subcarrier over the 52.6 µs of active video), so blur, color dots and snow keep their physical size whatever the game's resolution. Only the tube runs at your screen's resolution.
 
 1. **Encode** (`rp-encode.slang`): the console's RGB as each cable carries it. In composite and RF the color rides on the subcarrier, in one signal with the brightness; RF adds the receiver's snow.
 2. **Channel** (`rp-channel.slang`): RF only, the TV channel's 4.2 MHz band (signal and snow together).
 3. **Separate** (`rp-separate.slang`): composite and RF only. The TV takes the color out with a band-pass and a narrow trap in the brightness (the trap's leftovers are the dot crawl at the edges), or with a 2-line comb filter on the Trinitron, and demodulates it.
 4. **Decode** (`rp-decode.slang`): brightness and color filters (I and Q on the CT-100), each TV's decoder axes, and the tube gamma 2.4 (voltage to light).
-5. **Tube** (`rp-tube.slang`): beam spot (scanlines), the tube's phosphors and white converted to sRGB, and the mask. The beam spot grows with the current, as in Retro Perceptual: dark lines are thinner than bright ones. The mask concentrates the light (its average is the light without a mask); where the concentrated light would not fit in your screen, the mask loses contrast instead of clipping.
+5. **Beam current limiter** (`rp-abl-mean.slang`, `rp-abl.slang`): the mean light of the decoded picture, measured in 32 × 24 cells and followed through time with a 55 ms constant, as the TV's current sensor did. Past the limit (47 % of white), the tube lowers the drive of the whole picture: a mostly bright screen looks dimmer, while small bright things in a dark scene keep their full strength.
+6. **Tube** (`rp-tube.slang`): the limiter's gain, beam spot (scanlines), the tube's phosphors and white converted to sRGB, and the mask. The beam spot grows with the current, as in Retro Perceptual: dark lines are thinner than bright ones. The mask concentrates the light (its average is the light without a mask); where the concentrated light would not fit in your screen, the mask loses contrast instead of clipping.
 
 RetroArch does not tell the shader which console is running, so the color subcarrier follows the NTSC standard (227.5 cycles per line: the phase flips on each line and each frame). Each real console has its own pattern, which [Retro Perceptual](https://github.com/KALAVER084/Retro-Perceptual) reproduces and this pack does not.
 
@@ -93,8 +101,10 @@ The full research record, with every value and its source, is in the Retro Perce
 | Phosphor stripe on 60 % of each third of the triad | Makers' patents (3:2 ratio) |
 | Damper wires 25 µm, at 1/3 and 2/3 of the height | Sony CTV-25 service manual; US5382871 |
 | Snow levels (35, 29 and 25 dB RF; video = RF - 4 dB) | TASO picture-quality grades; Jerrold CATV handbook |
+| Current limiter: 1.4 mA mean against 4 mA at white × 0.75 of the time with picture (limit at 47 % of white) | RCA Licensing patent US 5,313,294; 3.5 to 4 mA peak in TV tubes |
+| Current limiter time constant, 55 ms | Sony patent US 3,980,822 (50 to 60 ms, 3 or 4 fields) |
 
-Approximations: Gaussian filters with the stated -3 dB bandwidths; the mask sizes (3 pixels per triad, 2 × 2 dots, slots 6 pixels tall, all doubled on 4K screens) are chosen for the screen, not measured.
+Approximations: Gaussian filters with the stated -3 dB bandwidths; the limiter assumes 60 frames per second for its time constant; the mask sizes (3 pixels per triad, 2 × 2 dots, slots 6 pixels tall, all doubled on 4K screens) are chosen for the screen, not measured.
 
 ## Related projects
 
